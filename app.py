@@ -133,7 +133,7 @@ def webhook():
     if request.headers.get("X-Telegram-Bot-Api-Secret-Token") != SECRET:
         abort(403)
     u = request.get_json(silent=True) or {}
-    with lock: 
+    with lock:
         uid = u.get("update_id")
         if uid in seen:
             return "ok"
