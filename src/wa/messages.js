@@ -4,6 +4,7 @@ import { handleCommand } from '../core/commands.js';
 import { runOutbound } from '../core/rate-limit.js';
 import { sessionTenant } from '../core/tenants.js';
 import { handleStatus, rememberContacts } from './status.js';
+import { getActiveWhatsAppSocket } from './runtime.js';
 
 function extractText(message) {
   let m = message;
