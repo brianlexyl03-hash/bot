@@ -14,9 +14,9 @@ const log = pino({ level: process.env.LOG_LEVEL || 'info' });
 const MAX_BACKOFF_MS = 5 * 60_000;
 let stopped = false;
 let reconnectTimer;
-let heartbeatTimer;
 let retryCount = 0;
 let currentSocket;
+let connected = false;
 
 function retryDelay() {
   const ceiling = Math.min(MAX_BACKOFF_MS, 2_500 * (2 ** Math.min(retryCount++, 10)));
@@ -59,30 +59,11 @@ async function connectOnce() {
     defaultQueryTimeoutMs: 60_000
   });
   currentSocket = sock;
+  connected = false;
   attachWhatsAppHandlers(sock, sessionId);
   let initialized = false;
   let pairingCodeRequested = false;
-  let lastPongAt = Date.now();
   sock.ev.on('creds.update', () => saveCreds().catch(error => log.error({ err: error }, 'Failed saving WhatsApp credentials')));
-  if (sock.ws?.on) {
-    sock.ws.on('pong', () => { lastPongAt = Date.now(); });
-    sock.ws.on('open', () => { lastPongAt = Date.now(); });
-  }
-  clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(() => {
-    if (currentSocket !== sock || stopped) return;
-    if (Date.now() - lastPongAt > 90_000) {
-      log.error({ sessionId }, 'WhatsApp heartbeat silent for over 90 seconds; ending socket');
-      try { sock.end(new Error('Heartbeat timeout')); } catch (error) { log.warn({ err: error }, 'Error ending stale WhatsApp socket'); }
-      return;
-    }
-    try {
-      if (sock.ws?.readyState === 1 && typeof sock.ws.ping === 'function') sock.ws.ping();
-    } catch (error) {
-      log.warn({ err: error }, 'WhatsApp heartbeat ping failed');
-    }
-  }, 30_000);
-  heartbeatTimer.unref?.();
 
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
@@ -104,7 +85,7 @@ async function connectOnce() {
     }
     if (connection === 'open') {
       retryCount = 0;
-      lastPongAt = Date.now();
+      connected = true;
       log.info({ sessionId, jid: sock.user?.id }, 'WhatsApp connected');
       if (!initialized) {
         initialized = true;
@@ -115,7 +96,7 @@ async function connectOnce() {
       }
     }
     if (connection !== 'close') return;
-    clearInterval(heartbeatTimer);
+    connected = false;
     const code = lastDisconnect?.error?.output?.statusCode;
     if (code === DisconnectReason.loggedOut) {
       stopped = true;
@@ -148,11 +129,15 @@ export function getWhatsAppSocket() {
   return currentSocket;
 }
 
+export function getWhatsAppState() {
+  return connected ? 'connected' : 'starting';
+}
+
 export function stopWhatsApp() {
   stopped = true;
   clearTimeout(reconnectTimer);
-  clearInterval(heartbeatTimer);
   reconnectTimer = undefined;
+  connected = false;
   try { currentSocket?.end(new Error('Process shutting down')); } catch { /* shutdown is best effort */ }
   currentSocket = undefined;
 }
