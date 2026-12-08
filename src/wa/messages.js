@@ -68,7 +68,8 @@ async function handleOne(sock, msg, sessionId) {
   if (chatId.endsWith('@g.us') && process.env.RESPOND_IN_GROUPS !== 'true') return;
   const tenantId = await sessionTenant(sessionId);
   const ctx = {
-    platform: 'whatsapp', chatId, userId: msg.key.participant || chatId, tenantId, text,
+    platform: 'whatsapp', chatId, chatIdAlt: msg.key.remoteJidAlt,
+    userId: msg.key.participantAlt || msg.key.participant || msg.key.remoteJidAlt || chatId, tenantId, text,
     reply: async response => sendWhatsApp(sock, { tenantId: response.tenantId || tenantId, chatId, text: response.text, buttons: response.buttons })
   };
   let result;

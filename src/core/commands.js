@@ -82,6 +82,7 @@ export async function handleCommand(ctx) {
     throw new TypeError('Core context must include platform, chatId, tenantId, text and reply()');
   }
   let tenantId = ctx.tenantId || await findTenant(ctx.platform,ctx.chatId);
+  if (!tenantId && ctx.chatIdAlt && ctx.chatIdAlt !== ctx.chatId) tenantId = await findTenant(ctx.platform,ctx.chatIdAlt);
   const earlyCommand=parseCommand(ctx.text);
   if (!tenantId && earlyCommand?.name==='/id') return {text:`Your ID: ${ctx.userId ?? ctx.chatId}`};
   if (!tenantId && isOwner(ctx.userId || ctx.chatId)) {
