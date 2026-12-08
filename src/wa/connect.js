@@ -53,7 +53,6 @@ async function connectOnce() {
     },
     logger: log,
     printQRInTerminal: false,
-    browser: ['Assistant', 'Chrome', '120.0.0'],
     markOnlineOnConnect: false,
     syncFullHistory: false,
     connectTimeoutMs: 60_000,
