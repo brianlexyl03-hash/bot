@@ -9,9 +9,12 @@ import { usePostgresAuthState } from '../store/auth-state.js';
 import { createTenantForSession } from '../core/tenants.js';
 import { attachWhatsAppHandlers } from './messages.js';
 import { setWhatsAppSocket } from './runtime.js';
-import { createRetryBackoff, createSingleFlight } from './connection-utils.js';
+import { createRetryBackoff, createSingleFlight, isWhatsAppSocketOpen } from './connection-utils.js';
 
-const log = pino({ level: process.env.LOG_LEVEL || 'info' });
+const log = pino({
+  level: process.env.LOG_LEVEL || 'info',
+  redact: { paths: ['node.username'], censor: '[redacted]' }
+});
 const STABLE_CONNECTION_MS = 60_000;
 const retryBackoff = createRetryBackoff({ initialDelayMs: 2_500, maxDelayMs: 5 * 60_000 });
 const runSingleFlight = createSingleFlight();
@@ -221,7 +224,7 @@ export function getWhatsAppSocket() {
 }
 
 export function getWhatsAppState() {
-  if (connected && currentSocket?.ws?.readyState === 1) return 'connected';
+  if (connected && isWhatsAppSocketOpen(currentSocket)) return 'connected';
   if (connectionState === 'logged_out' || connectionState === 'stopped') return connectionState;
   return 'starting';
 }

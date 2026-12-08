@@ -25,6 +25,10 @@ export function createSingleFlight() {
   return run;
 }
 
+export function isWhatsAppSocketOpen(socket) {
+  return socket?.ws?.isOpen === true || socket?.ws?.readyState === 1;
+}
+
 export function createRetryBackoff({
   initialDelayMs = 2_500,
   maxDelayMs = 5 * 60_000,

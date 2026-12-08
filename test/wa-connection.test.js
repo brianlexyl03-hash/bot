@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRetryBackoff, createSingleFlight } from '../src/wa/connection-utils.js';
+import { createRetryBackoff, createSingleFlight, isWhatsAppSocketOpen } from '../src/wa/connection-utils.js';
+
+test('detects open Baileys v7 and legacy WebSocket states', () => {
+  assert.equal(isWhatsAppSocketOpen({ ws: { isOpen: true } }), true);
+  assert.equal(isWhatsAppSocketOpen({ ws: { readyState: 1 } }), true);
+  assert.equal(isWhatsAppSocketOpen({ ws: { isOpen: false, readyState: 0 } }), false);
+  assert.equal(isWhatsAppSocketOpen(undefined), false);
+});
 
 test('shares one in-flight WhatsApp start across concurrent callers', async () => {
   const singleFlight = createSingleFlight();
