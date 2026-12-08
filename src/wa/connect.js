@@ -62,6 +62,7 @@ async function connectOnce() {
   currentSocket = sock;
   attachWhatsAppHandlers(sock, sessionId);
   let initialized = false;
+  let pairingCodeRequested = false;
   let lastPongAt = Date.now();
   sock.ev.on('creds.update', () => saveCreds().catch(error => log.error({ err: error }, 'Failed saving WhatsApp credentials')));
   if (sock.ws?.on) {
@@ -86,8 +87,21 @@ async function connectOnce() {
 
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
     if (qr) {
-      console.log('\nScan this QR in WhatsApp → Linked devices → Link a device:\n');
-      qrcode.generate(qr, { small: true });
+      const pairingNumber = (process.env.WA_PAIRING_NUMBER || '').trim();
+      if (pairingNumber && !state.creds.registered && !pairingCodeRequested) {
+        pairingCodeRequested = true;
+        sock.requestPairingCode(pairingNumber).then(code => {
+          console.log('\nWhatsApp pairing code (keep this private):', code);
+          console.log('In WhatsApp, open Linked devices → Link a device → Link with phone number instead.\n');
+        }).catch(error => {
+          log.error({ err: error }, 'Could not request WhatsApp pairing code; showing QR fallback');
+          console.log('\nScan this QR in WhatsApp → Linked devices → Link a device:\n');
+          qrcode.generate(qr, { small: true });
+        });
+      } else if (!pairingNumber) {
+        console.log('\nScan this QR in WhatsApp → Linked devices → Link a device:\n');
+        qrcode.generate(qr, { small: true });
+      }
     }
     if (connection === 'open') {
       retryCount = 0;
@@ -118,6 +132,10 @@ async function connectOnce() {
 
 export async function connectWhatsApp() {
   if (!process.env.WA_SESSION_ID?.trim()) throw new Error('WA_SESSION_ID is required for persistent WhatsApp auth');
+  const pairingNumber = (process.env.WA_PAIRING_NUMBER || '').trim();
+  if (pairingNumber && !/^\d{8,15}$/.test(pairingNumber)) {
+    throw new Error('WA_PAIRING_NUMBER must contain 8 to 15 digits with country code and no +, spaces, or punctuation');
+  }
   stopped = false;
   try { return await connectOnce(); }
   catch (error) {
