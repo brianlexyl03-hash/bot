@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import { pool, runMigrations, closeDb } from './db.js';
 import { connectWhatsApp, getWhatsAppSocket, getWhatsAppState, stopWhatsApp } from './wa/connect.js';
-import { startTelegram, getTelegramBot, getTelegramState, stopTelegram } from './tg/bot.js';
+import { startTelegram, getTelegramBot, getTelegramState, stopTelegram, handleTelegramWebhook } from './tg/bot.js';
 import { startTelegramUserbot, stopTelegramUserbot } from './tg/userbot.js';
 import { accessRouter } from './http/access.js';
 import { startReminderWorker } from './core/reminders.js';
@@ -21,6 +21,10 @@ app.get('/health',async(_req,res)=>{
     const waState=process.env.WA_SESSION_ID ? getWhatsAppState() : 'disabled';
     res.status(200).json({ok:true,service:'assistant',database:'connected',whatsapp:waState,telegram:getTelegramState()});
   } catch { res.status(503).json({ok:false,service:'assistant'}); }
+});
+app.post('/telegram/webhook',async(req,res)=>{
+  const status=await handleTelegramWebhook(req.body,req.get('x-telegram-bot-api-secret-token'));
+  res.sendStatus(status);
 });
 app.use(accessRouter);
 

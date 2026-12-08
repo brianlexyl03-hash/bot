@@ -11,7 +11,7 @@ npm ci
 npm start
 ```
 
-Migrations run on boot. `/health` reports database and adapter status. Configure UptimeRobot to ping `/health` every five minutes. Keep credentials only in environment variables. Do not commit `.env` or a Telegram MTProto session.
+Migrations run on boot. `/health` reports database and adapter status. Keep credentials only in environment variables. Do not commit `.env` or a Telegram MTProto session. Render provides `RENDER_EXTERNAL_URL`; the active Telegram adapter uses it to register an authenticated webhook, while local runs without that value use long polling.
 
 ### WhatsApp pairing and deploys
 
@@ -21,7 +21,7 @@ To run additional WhatsApp numbers, run separate service instances with distinct
 
 ### Telegram
 
-Set `TG_BOT_TOKEN` to enable the grammY Bot API adapter. It uses long polling, so no public Telegram webhook URL is required. Telegram and WhatsApp share the same commands and PostgreSQL-backed tenant settings.
+Set `TG_BOT_TOKEN` to enable the grammY Bot API adapter. On Render, inbound Telegram updates use `/telegram/webhook`, which can wake a sleeping Free web service; elsewhere, the adapter uses long polling. Telegram and WhatsApp share the same commands and PostgreSQL-backed tenant settings.
 
 Telegram's Bot API does not provide real story reactions. The optional `src/tg/userbot.js` uses MTProto for those reactions. Channel story posting also uses MTProto: the logged-in account must be an administrator with `post_stories` rights, and Telegram must report an available story slot. Channel boosts determine story availability. The Bot API's `postStory` method targets managed business accounts, not a channel. See [Telegram's story API](https://core.telegram.org/api/stories), [channel boost rules](https://core.telegram.org/api/boost), and [Bot API `postStory`](https://core.telegram.org/bots/api#poststory).
 
@@ -31,7 +31,7 @@ The userbot exposes `postStory({ mediaPath, caption })` from `src/tg/story.js` a
 
 ## Access and first use
 
-Set `OWNER_JIDS` to a comma-separated list of owner WhatsApp JIDs and Telegram numeric user IDs. Set `OWNER_CONTACT_URL` to the owner's public contact link. Unknown chats receive one invite-only message. Owners can issue a one-use code with `/issue`; new users send `/code CODE` and complete a three-step setup. New tenants stay in status dry-run for 24 hours.
+Set `OWNER_JIDS` to a comma-separated list of owner WhatsApp JIDs and Telegram numeric user IDs. Set `OWNER_CONTACT_URL` to the owner's public contact link. Unknown chats receive invite-only instructions until they are authorized. Owners can issue a one-use code with `/issue`; new users send `/code CODE` and complete a three-step setup. New tenants stay in status dry-run for 24 hours.
 
 The public `/` page explains the service and has a request-access form. A new request is sent to configured owners with an approve button. Approval creates a one-use invite code. Requests are rate-limited; configure at least one owner ID so requests have a destination.
 
@@ -46,6 +46,8 @@ The public `/` page explains the service and has a request-access form. A new re
 - Owner-only commands are `/issue`, `/revoke CODE`, `/stats`, `/approve REQUEST_ID`, and `/broadcast <text>`.
 
 ## Limits and operational notes
+
+Render Free services can sleep after idle time. Telegram webhooks can wake the service when an update arrives, but a Baileys WhatsApp socket cannot receive messages while its process is asleep. Reliable, continuous WhatsApp replies require an always-on host; code changes cannot remove this platform limit.
 
 The shared persisted token bucket starts with a 40-action burst and refills at 40 tokens per hour per tenant. Status views, reactions, comments, and message sends consume quota. No command raises this cap. Avoid bulk or unsolicited actions.
 

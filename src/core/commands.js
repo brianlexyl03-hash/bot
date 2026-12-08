@@ -97,7 +97,10 @@ export async function handleCommand(ctx) {
     const schedule = await automationAllowed(tenantId,getSetting);
     if (!schedule.allowed) return {text:''};
     try { return await chat(ctx); }
-    catch (error) { return { text:`I couldn't complete that reply right now. ${error.message}` }; }
+    catch (error) {
+      console.error('Core AI reply failed', { name:error?.name || 'Error', code:error?.code });
+      return { text:'I could not complete that reply right now. Please try again shortly.' };
+    }
   }
   const {name,arg} = command;
   try {
