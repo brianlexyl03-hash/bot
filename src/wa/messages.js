@@ -23,15 +23,27 @@ function scopeFor(tenantId, platform, chatId) {
   return tenantId ? `tenant:${tenantId}` : `anonymous:${createHash('sha256').update(`${platform}:${chatId}`).digest('hex')}`;
 }
 
+async function waitForOpenSocket(fallbackSocket, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const candidate = getActiveWhatsAppSocket() || fallbackSocket;
+    if (candidate?.ws?.readyState === 1) return candidate;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  const error = new Error('WhatsApp websocket did not become ready within 30 seconds');
+  error.code = 'UNAVAILABLE';
+  throw error;
+}
+
 export async function sendWhatsApp(sock, { tenantId = null, chatId, text, buttons, action = 'message', reason = 'core reply' }) {
   if (!text) return { sent:false, reason:'empty message' };
-  if (sock?.ws?.readyState !== 1) { const error=new Error('WhatsApp websocket is not open'); error.code='UNAVAILABLE'; throw error; }
-  const chunks = String(text).match(/[\s\S]{1,4000}/g) || [];
+  const chunks = String(text).match(/[\\s\\S]{1,4000}/g) || [];
   let last;
   for (const chunk of chunks) {
+    const activeSocket = await waitForOpenSocket(sock);
     last = await runOutbound({tenantId,scope:scopeFor(tenantId,'whatsapp',chatId),platform:'whatsapp',action,target:String(chatId),reason}, () => {
       const buttonPayload = buttons?.length ? { footer:'', buttons:buttons.flat().slice(0,3).map((b,i)=>({buttonId:b.data,buttonText:{displayText:b.text},type:1})) } : {};
-      return sock.sendMessage(String(chatId), {text:chunk,...buttonPayload});
+      return activeSocket.sendMessage(String(chatId), {text:chunk,...buttonPayload});
     });
     if (!last.sent) break;
   }
