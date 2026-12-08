@@ -105,8 +105,10 @@ async function connectOnce() {
       log.fatal({ sessionId, code }, 'WhatsApp logged out; automatic reconnect halted. Re-pairing is required.');
       return;
     }
-    if (currentSocket === sock) currentSocket = undefined;
-    setWhatsAppSocket(undefined);
+    if (currentSocket === sock) {
+      currentSocket = undefined;
+      setWhatsAppSocket(undefined);
+    }
     log.warn({ sessionId, code, wsReadyState: sock.ws?.readyState, err: lastDisconnect?.error }, 'WhatsApp connection closed');
     scheduleReconnect();
   });
