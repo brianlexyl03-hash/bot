@@ -9,6 +9,7 @@ import qrcode from 'qrcode-terminal';
 import { usePostgresAuthState } from '../store/auth-state.js';
 import { createTenantForSession } from '../core/tenants.js';
 import { attachWhatsAppHandlers } from './messages.js';
+import { setWhatsAppSocket } from './runtime.js';
 
 const log = pino({ level: process.env.LOG_LEVEL || 'info' });
 const MAX_BACKOFF_MS = 5 * 60_000;
@@ -59,6 +60,7 @@ async function connectOnce() {
     defaultQueryTimeoutMs: 60_000
   });
   currentSocket = sock;
+  setWhatsAppSocket(sock);
   connected = false;
   attachWhatsAppHandlers(sock, sessionId);
   let initialized = false;
@@ -103,8 +105,9 @@ async function connectOnce() {
       log.fatal({ sessionId, code }, 'WhatsApp logged out; automatic reconnect halted. Re-pairing is required.');
       return;
     }
-    currentSocket = undefined;
-    log.warn({ sessionId, code, err: lastDisconnect?.error }, 'WhatsApp connection closed');
+    if (currentSocket === sock) currentSocket = undefined;
+    setWhatsAppSocket(undefined);
+    log.warn({ sessionId, code, wsReadyState: sock.ws?.readyState, err: lastDisconnect?.error }, 'WhatsApp connection closed');
     scheduleReconnect();
   });
   return sock;
@@ -140,4 +143,5 @@ export function stopWhatsApp() {
   connected = false;
   try { currentSocket?.end(new Error('Process shutting down')); } catch { /* shutdown is best effort */ }
   currentSocket = undefined;
+  setWhatsAppSocket(undefined);
 }
