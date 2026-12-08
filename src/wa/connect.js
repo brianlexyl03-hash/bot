@@ -135,7 +135,7 @@ export function getWhatsAppSocket() {
 }
 
 export function getWhatsAppState() {
-  return connected ? 'connected' : 'starting';
+  return connected && currentSocket?.ws?.readyState === 1 ? 'connected' : 'starting';
 }
 
 export function stopWhatsApp() {
