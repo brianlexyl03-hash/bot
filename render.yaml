@@ -1,19 +1,23 @@
 services:
   - type: web
-    name: ai-telegram-bot
-    runtime: python
+    name: dual-platform-assistant
+    runtime: node
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app --workers 1 --threads 8 --timeout 120 --bind 0.0.0.0:$PORT
-    healthCheckPath: /
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.12.3
-      - key: AI_BASE_URL
-        value: https://aiapiv2.pekpik.com/v1
-      - key: AI_MODEL
-        value: smart-chat
-      - key: BOT_TOKEN
+      - key: NODE_VERSION
+        value: 22.23.4
+      - key: DATABASE_URL
         sync: false
       - key: AI_KEYS
+        sync: false
+      - key: WA_SESSION_ID
+        sync: false
+      - key: TG_BOT_TOKEN
+        sync: false
+      - key: OWNER_JIDS
+        sync: false
+      - key: OWNER_CONTACT_URL
         sync: false

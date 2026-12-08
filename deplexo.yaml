@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: dual-platform-assistant
+    buildCommand: npm ci
+    startCommand: npm start
+    port: 3000
+    volumes:
+      - /data
