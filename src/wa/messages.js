@@ -37,7 +37,7 @@ async function waitForOpenSocket(fallbackSocket, timeoutMs = 30_000) {
 
 export async function sendWhatsApp(sock, { tenantId = null, chatId, text, buttons, action = 'message', reason = 'core reply' }) {
   if (!text) return { sent:false, reason:'empty message' };
-  const chunks = String(text).match(/[\\s\\S]{1,4000}/g) || [];
+  const chunks = String(text).match(/[\s\S]{1,4000}/g) || [];
   let last;
   for (const chunk of chunks) {
     const activeSocket = await waitForOpenSocket(sock);
