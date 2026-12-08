@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
 import { inTimeRange, validateTimeRange } from '../src/core/schedule.js';
 import { handleCommand } from '../src/core/commands.js';
+import { releaseBotRuntimeLock, tryAcquireBotRuntimeLock } from '../src/core/runtime-lock.js';
 
 test('validates hour ranges and permits clearing them', () => {
   assert.equal(validateTimeRange('09:00-17:30'),'09:00-17:30');
@@ -18,4 +19,30 @@ test('handles overnight and daytime windows in the selected timezone', () => {
 
 test('rejects a command context that does not meet the shared adapter contract', async () => {
   await assert.rejects(()=>handleCommand({}),TypeError);
+});
+
+test('does not start a second bot runtime when another process holds the lock', async () => {
+  let releases=0;
+  const client={query:async()=>({rows:[{acquired:false}]}),release:()=>{releases++;}};
+  const pool={connect:async()=>client};
+
+  assert.equal(await tryAcquireBotRuntimeLock(pool),null);
+  assert.equal(releases,1);
+});
+
+test('keeps the runtime-lock connection until explicitly released', async () => {
+  let releases=0;
+  const queries=[];
+  const client={
+    query:async(sql)=>{queries.push(sql);return{rows:[{acquired:true}]};},
+    release:()=>{releases++;}
+  };
+  const pool={connect:async()=>client};
+
+  assert.equal(await tryAcquireBotRuntimeLock(pool),client);
+  assert.equal(releases,0);
+  await releaseBotRuntimeLock(client);
+  assert.equal(releases,1);
+  assert.match(queries[0],/pg_try_advisory_lock/);
+  assert.match(queries[1],/pg_advisory_unlock/);
 });
