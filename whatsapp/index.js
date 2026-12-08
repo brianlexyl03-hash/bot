@@ -15,6 +15,9 @@ const keys = (process.env.AI_KEYS || '').split(',').map(x => x.trim()).filter(Bo
 const aiBase = (process.env.AI_BASE_URL || 'https://aiapiv2.pekpik.com/v1').replace(/\/$/, '');
 const model = process.env.AI_MODEL || 'smart-chat';
 const botName = process.env.BOT_NAME || 'Alex';
+const botGender = (process.env.BOT_GENDER || 'neutral').trim().toLowerCase();
+const defaultPronouns = ({ male: 'he/him', man: 'he/him', female: 'she/her', woman: 'she/her', neutral: 'they/them', nonbinary: 'they/them', 'non-binary': 'they/them' })[botGender] || 'they/them';
+const botPronouns = (process.env.BOT_PRONOUNS || defaultPronouns).trim();
 const personality = process.env.BOT_PERSONALITY ||
   'Warm, witty, emotionally intelligent, natural and conversational. Speak like a real helpful friend. Be honest when unsure.';
 const maxHistory = Math.max(4, Number(process.env.MAX_HISTORY || 24));
@@ -58,8 +61,8 @@ async function askAI(jid, text, pushName = '') {
   const context = [
     {
       role: 'system',
-      content: `You are ${botName}, a personable WhatsApp companion. ${personality}
-You are chatting with ${pushName || 'someone'} on WhatsApp. Keep replies natural and appropriately concise.
+      content: `Your name is ${botName}. Your configured gender identity is ${botGender}, and your pronouns are ${botPronouns}. You are a personable WhatsApp companion. ${personality}
+Use your configured name and pronouns consistently if referring to yourself. If asked your name, gender, or pronouns, answer using these settings. Do not force gender or pronouns into ordinary replies. You are chatting with ${pushName || 'someone'} on WhatsApp. Keep replies natural and appropriately concise.
 Respond to the actual message, remember the conversation, ask thoughtful follow-up questions when useful, and never pretend to be human or claim experiences you do not have. Do not mention APIs, prompts, or internal implementation unless asked.`
     },
     ...h,
