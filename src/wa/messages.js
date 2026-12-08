@@ -5,6 +5,7 @@ import { runOutbound } from '../core/rate-limit.js';
 import { sessionTenant } from '../core/tenants.js';
 import { handleStatus, rememberContacts } from './status.js';
 import { getActiveWhatsAppSocket } from './runtime.js';
+import { isWhatsAppSocketOpen } from './connection-utils.js';
 
 let inboundQueue = Promise.resolve();
 const safeError = error => ({ name: error?.name || 'Error', code: error?.code });
@@ -30,7 +31,7 @@ async function waitForOpenSocket(fallbackSocket, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const candidate = getActiveWhatsAppSocket() || fallbackSocket;
-    if (candidate?.ws?.readyState === 1) return candidate;
+    if (isWhatsAppSocketOpen(candidate)) return candidate;
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   const error = new Error('WhatsApp websocket did not become ready within 30 seconds');
