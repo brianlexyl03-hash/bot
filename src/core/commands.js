@@ -23,9 +23,9 @@ async function gate(ctx) {
     const tenantId = await consumeInvite(codeMatch[1], { platform:ctx.platform, chatId:ctx.chatId, userId:ctx.userId });
     return tenantId ? { text:'Invite accepted. Let’s set up your assistant. First, describe its persona and voice in one message.' , tenantId } : { text:'That invite code is invalid, expired, or already used.' };
   }
-  const notice = await pool.query(`INSERT INTO access_gate_notices(platform,chat_id) VALUES($1,$2)
+  await pool.query(`INSERT INTO access_gate_notices(platform,chat_id) VALUES($1,$2)
     ON CONFLICT DO NOTHING RETURNING chat_id`, [ctx.platform,String(ctx.chatId)]);
-  return notice.rowCount ? { text: unknownHelp() } : { text:'' };
+  return { text: unknownHelp() };
 }
 
 async function onboarding(ctx) {
