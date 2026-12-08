@@ -29,7 +29,14 @@ Status reactions depend on WhatsApp/Baileys protocol support and may stop workin
 
 ## Configuration
 
-See `.env.example`. Keep `.env` and `auth_info/` out of Git. The bot needs to stay running and connected to the internet to reply. Termux may need battery-optimization exemption and a wake lock for longer sessions.
+Edit `.env` to customise the bot's identity at any time, then restart it:
+
+- `BOT_NAME`: any name you choose, such as Alex, Brian, Sarah, or Emma.
+- `BOT_GENDER`: `male`, `female`, `neutral`, or `nonbinary`. This tells the AI how to describe the bot if asked.
+- `BOT_PRONOUNS`: optional explicit pronouns such as `he/him`, `she/her`, or `they/them`. Leave it blank to derive pronouns from `BOT_GENDER`.
+- `BOT_PERSONALITY`: free-form instructions for the bot's conversational character.
+
+For example, set `BOT_NAME=Sarah`, `BOT_GENDER=female`, and leave `BOT_PRONOUNS=` blank for she/her. Set `BOT_NAME=Alex`, `BOT_GENDER=male` for he/him, or use `neutral` for they/them. Save the file and restart with `npm start` for changes to take effect. See `.env.example` for all settings. Keep `.env` and `auth_info/` out of Git. The bot needs to stay running and connected to the internet to reply. Termux may need battery-optimization exemption and a wake lock for longer sessions.
 
 ## Important
 
