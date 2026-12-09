@@ -7,6 +7,7 @@ import { startTelegramUserbot, stopTelegramUserbot } from './tg/userbot.js';
 import { accessRouter } from './http/access.js';
 import { startReminderWorker } from './core/reminders.js';
 import { runOutbound } from './core/rate-limit.js';
+import { aiProviderConfigured } from './core/ai.js';
 import { sendWhatsApp } from './wa/messages.js';
 import { releaseBotRuntimeLock, tryAcquireBotRuntimeLock } from './core/runtime-lock.js';
 
@@ -19,7 +20,7 @@ app.get('/health',async(_req,res)=>{
   try {
     await pool.query('SELECT 1');
     const waState=process.env.WA_SESSION_ID ? getWhatsAppState() : 'disabled';
-    res.status(200).json({ok:true,service:'assistant',database:'connected',whatsapp:waState,telegram:getTelegramState()});
+    res.status(200).json({ok:true,service:'assistant',database:'connected',whatsapp:waState,telegram:getTelegramState(),aiProvider:aiProviderConfigured()?'configured':'missing_key'});
   } catch { res.status(503).json({ok:false,service:'assistant'}); }
 });
 app.post('/telegram/webhook',async(req,res)=>{
@@ -122,6 +123,7 @@ process.once('SIGTERM',()=>shutdown('SIGTERM'));
 
 async function main() {
   await runMigrations();
+  console.info(`AI provider credentials: ${aiProviderConfigured() ? 'configured' : 'missing AI_KEYS'}`);
   server=app.listen(port,'0.0.0.0',()=>console.log(`HTTP server listening on ${port}`));
   await claimRuntimeLock();
 }

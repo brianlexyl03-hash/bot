@@ -4,8 +4,16 @@ const keys = (process.env.AI_KEYS || '').split(',').map(x => x.trim()).filter(Bo
 const base = (process.env.AI_BASE_URL || 'https://aiapiv2.pekpik.com/v1').replace(/\/$/, '');
 let cursor = 0;
 
+export function aiProviderConfigured() {
+  return keys.length > 0;
+}
+
 export async function complete(messages, { model = 'smart-chat', temperature = 0.7, maxTokens = 700 } = {}) {
-  if (!keys.length) throw new Error('AI_KEYS is not configured');
+  if (!keys.length) {
+    const error = new Error('AI_KEYS is not configured');
+    error.code = 'AI_NOT_CONFIGURED';
+    throw error;
+  }
   let lastError = new Error('No AI provider responded');
   for (let n = 0; n < keys.length; n++) {
     const i = (cursor + n) % keys.length;
@@ -23,9 +31,14 @@ export async function complete(messages, { model = 'smart-chat', temperature = 0
         lastError = new Error('AI returned no text');
       } else {
         lastError = new Error(`AI provider HTTP ${response.status}`);
+        lastError.code = `AI_HTTP_${response.status}`;
         if (![401,402,403,429,500,502,503,504].includes(response.status)) break;
       }
-    } catch (error) { lastError = error; }
+    } catch (error) {
+      lastError = new Error('AI provider request failed');
+      lastError.code = 'AI_PROVIDER_UNAVAILABLE';
+      lastError.cause = error;
+    }
   }
   throw lastError;
 }

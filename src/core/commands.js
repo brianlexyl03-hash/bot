@@ -99,7 +99,12 @@ export async function handleCommand(ctx) {
     if (!schedule.allowed) return {text:''};
     try { return await chat(ctx); }
     catch (error) {
-      console.error('Core AI reply failed', { name:error?.name || 'Error', code:error?.code });
+      console.error('Core AI reply failed', {
+        name: error?.name || 'Error',
+        code: error?.code || 'unknown',
+        message: error?.message || 'No error message',
+        causeCode: error?.cause?.code || undefined
+      });
       return { text:'I could not complete that reply right now. Please try again shortly.' };
     }
   }
