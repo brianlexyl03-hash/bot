@@ -18,6 +18,13 @@ export function statusReactionRecipients(sock, poster) {
   return [...new Set([poster, sock.user?.id].filter(value => typeof value === 'string' && value.length > 0))];
 }
 
+export function statusReactionArgs(sock, poster, key, emoji) {
+  return [
+    { react: { text: emoji, key } },
+    { statusJidList: statusReactionRecipients(sock, poster) }
+  ];
+}
+
 export async function rememberContacts(sessionId, contacts = []) {
   for (const contact of contacts) {
     const jid = contact.id || contact.jid;
@@ -63,9 +70,8 @@ export async function handleStatus({ sock, msg, tenantId, sessionId }) {
 
   if (await getSetting(tenantId,'status_like')) {
     const emoji = await getSetting(tenantId,'status_emoji');
-    await runOutbound({ ...common, action: 'status_like' }, () => sock.sendMessage('status@broadcast', {
-      react: { text: emoji, key }, statusJidList: statusReactionRecipients(sock, poster)
-    }));
+    const [content, options] = statusReactionArgs(sock, poster, key, emoji);
+    await runOutbound({ ...common, action: 'status_like' }, () => sock.sendMessage('status@broadcast', content, options));
   } else await logSkip(tenantId,sessionId,poster,'status_like is disabled');
   if (await getSetting(tenantId,'status_comment')) {
     try {
