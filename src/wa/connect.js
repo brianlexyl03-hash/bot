@@ -71,7 +71,7 @@ function scheduleReconnect(candidateGeneration, attemptLog = log) {
 async function createSocket(candidateGeneration, attempt, sessionId, attemptLog) {
   let phase = 'auth_state';
   attemptLog.info({ phase }, 'WhatsApp initialization started');
-  const { state, saveCreds } = await usePostgresAuthState(sessionId);
+  const { state, saveCreds } = await usePostgresAuthState(sessionId, { logger: attemptLog });
   if (!isLifecycleCurrent(candidateGeneration)) return null;
 
   phase = 'socket_create';
