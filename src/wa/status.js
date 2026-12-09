@@ -15,7 +15,13 @@ function statusText(msg) {
 }
 
 export function statusReactionRecipients(sock, poster) {
-  return [...new Set([poster, sock.user?.id].filter(value => typeof value === 'string' && value.length > 0))];
+  const domain = poster?.endsWith('@lid') ? '@lid' : poster?.endsWith('@s.whatsapp.net') ? '@s.whatsapp.net' : null;
+  if (!domain) return typeof poster === 'string' && poster.length > 0 ? [poster] : [];
+  const candidates = domain === '@lid'
+    ? [sock.user?.lid, sock.user?.id]
+    : [sock.user?.phoneNumber, sock.user?.id];
+  const ownJid = candidates.find(value => typeof value === 'string' && value.endsWith(domain));
+  return [...new Set([poster, ownJid].filter(value => typeof value === 'string' && value.length > 0))];
 }
 
 export function statusReactionArgs(sock, poster, key, emoji) {
