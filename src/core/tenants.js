@@ -21,6 +21,39 @@ export async function bindChat({ platform, chatId, userId = null, tenantId }) {
   [platform, String(chatId), userId == null ? null : String(userId), tenantId]);
 }
 
+export async function ensureTelegramTenant({ chatId, userId = null }, database = pool) {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    const found = await client.query("SELECT tenant_id FROM tenant_chats WHERE platform='telegram' AND chat_id=$1", [String(chatId)]);
+    if (found.rows[0]) {
+      await client.query('COMMIT');
+      return found.rows[0].tenant_id;
+    }
+
+    const tenantId = randomUUID();
+    await client.query('INSERT INTO tenants(id) VALUES($1)', [tenantId]);
+    const inserted = await client.query(`INSERT INTO tenant_chats(platform,chat_id,user_id,tenant_id)
+      VALUES('telegram',$1,$2,$3) ON CONFLICT(platform,chat_id) DO NOTHING RETURNING tenant_id`,
+    [String(chatId), userId == null ? null : String(userId), tenantId]);
+    if (inserted.rows[0]) {
+      await client.query('COMMIT');
+      return inserted.rows[0].tenant_id;
+    }
+
+    const raced = await client.query("SELECT tenant_id FROM tenant_chats WHERE platform='telegram' AND chat_id=$1", [String(chatId)]);
+    if (!raced.rows[0]) throw new Error('Telegram tenant binding was not created');
+    await client.query('DELETE FROM tenants WHERE id=$1', [tenantId]);
+    await client.query('COMMIT');
+    return raced.rows[0].tenant_id;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function createTenantForSession(sessionId, ownJid) {
   const client = await pool.connect();
   try {

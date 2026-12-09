@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { pool } from '../db.js';
 import { getSetting, setSetting } from './settings.js';
 import { complete, tenantSystemPrompt } from './ai.js';
-import { approveAccessRequest, bindChat, consumeInvite, findTenant, inviteStats, isOwner, mintInvite, revokeInvite } from './tenants.js';
+import { approveAccessRequest, bindChat, consumeInvite, ensureTelegramTenant, findTenant, inviteStats, isOwner, mintInvite, revokeInvite } from './tenants.js';
 import { cancelReminder, confirmDraft, createDraft, getReminders, parseReminder } from './reminders.js';
 import { automationAllowed, validateTimeRange } from './schedule.js';
 
@@ -88,6 +88,9 @@ export async function handleCommand(ctx) {
   if (!tenantId && isOwner(ctx.userId || ctx.chatId)) {
     tenantId = await ownerTenantId();
     await bindChat({platform:ctx.platform,chatId:ctx.chatId,userId:ctx.userId,tenantId});
+  }
+  if (!tenantId && ctx.platform === 'telegram') {
+    tenantId = await ensureTelegramTenant({chatId:ctx.chatId,userId:ctx.userId});
   }
   ctx = {...ctx,tenantId};
   if (!tenantId) return gate(ctx);
