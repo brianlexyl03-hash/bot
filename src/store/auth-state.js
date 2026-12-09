@@ -1,4 +1,4 @@
-import { initAuthCreds, BufferJSON } from '@whiskeysockets/baileys';
+import { initAuthCreds, BufferJSON, proto } from '@whiskeysockets/baileys';
 import { pool as defaultPool } from '../db.js';
 
 const sessionQueues = new Map();
@@ -174,7 +174,13 @@ export async function usePostgresAuthState(sessionId, {
           const out = {};
           for (const row of rows) {
             const originalId = requested.get(row.id);
-            if (originalId !== undefined && row.data != null) out[originalId] = decode(row.data);
+            if (originalId !== undefined && row.data != null) {
+              let value = decode(row.data);
+              if (type === 'app-state-sync-key' && value) {
+                value = proto.Message.AppStateSyncKeyData.fromObject(value);
+              }
+              out[originalId] = value;
+            }
           }
           return out;
         }
@@ -183,6 +189,7 @@ export async function usePostgresAuthState(sessionId, {
     set: async data => {
       const upserts = [];
       const deletes = [];
+      const appStateChanges = Object.entries(data?.['app-state-sync-key'] || {});
       let batchSize = 0;
       for (const [type, entries] of Object.entries(data || {})) {
         for (const [id, value] of Object.entries(entries || {})) {
@@ -202,6 +209,12 @@ export async function usePostgresAuthState(sessionId, {
         }
         await upsertRows(client, sid, upserts);
       });
+      const persistedCount = appStateChanges.filter(([, value]) => value != null).length;
+      const deletedCount = appStateChanges.length - persistedCount;
+      if (appStateChanges.length) {
+        log(logger, 'info', { persistedCount, deletedCount },
+          'PostgreSQL WhatsApp app-state sync-key mutations committed');
+      }
     }
   };
 
