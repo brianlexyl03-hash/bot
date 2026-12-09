@@ -27,6 +27,14 @@ function scopeFor(tenantId, platform, chatId) {
   return tenantId ? `tenant:${tenantId}` : `anonymous:${createHash('sha256').update(`${platform}:${chatId}`).digest('hex')}`;
 }
 
+export function isWhatsAppChatRepliesEnabled(value = process.env.WA_CHAT_REPLIES_ENABLED) {
+  return value === 'true';
+}
+
+export function shouldProcessWhatsAppText(text, repliesEnabled = isWhatsAppChatRepliesEnabled()) {
+  return repliesEnabled || text.startsWith('/');
+}
+
 async function waitForOpenSocket(fallbackSocket, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -67,6 +75,11 @@ async function handleOne(sock, msg, sessionId) {
   const text = extractText(msg.message).trim();
   if (!text) return;
   if (chatId.endsWith('@g.us') && process.env.RESPOND_IN_GROUPS !== 'true') return;
+  const repliesEnabled = isWhatsAppChatRepliesEnabled();
+  if (!shouldProcessWhatsAppText(text, repliesEnabled)) {
+    console.info('WhatsApp chat replies are disabled; skipping AI chat handling.');
+    return;
+  }
   const tenantId = await sessionTenant(sessionId);
   const ctx = {
     platform: 'whatsapp', chatId, chatIdAlt: msg.key.remoteJidAlt,
@@ -78,6 +91,10 @@ async function handleOne(sock, msg, sessionId) {
   catch (error) {
     console.error('WhatsApp core handler failed', safeError(error));
     result = { text: 'I could not process that message right now. Please try again shortly.' };
+  }
+  if (!repliesEnabled) {
+    console.info('WhatsApp command processed while chat replies are disabled; suppressing outbound reply.');
+    return;
   }
   if (result?.broadcastText) {
     const { rows } = await pool.query("SELECT chat_id,tenant_id FROM tenant_chats WHERE platform='whatsapp'");

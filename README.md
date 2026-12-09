@@ -17,6 +17,8 @@ Migrations run on boot. `/health` reports database and adapter status. Keep cred
 
 Set a stable `WA_SESSION_ID` and start the service. By default, scan the QR in WhatsApp → Linked devices → Link a device. If you are viewing deployment logs on the same phone, set optional `WA_PAIRING_NUMBER` to your WhatsApp number with country code, digits only and no `+`, spaces, or punctuation. The service prints a one-time pairing code in its logs; on the phone, open WhatsApp → Linked devices → Link a device → Link with phone number instead, then enter the code. Treat the code as private while it is valid. The Baileys credentials and signal keys are stored in PostgreSQL under that session ID. Keep the same database and `WA_SESSION_ID` across deployments to reuse the session. If WhatsApp reports a logged-out session, the service stops reconnecting and logs the condition; a new pairing is then required.
 
+WhatsApp direct chat replies are paused by default. Ordinary incoming text is not sent to the AI handler, and command replies are suppressed. Set `WA_CHAT_REPLIES_ENABLED=true` to restore WhatsApp chat replies. Telegram replies and WhatsApp status automation are unaffected.
+
 To run additional WhatsApp numbers, run separate service instances with distinct `WA_SESSION_ID` values and the same database. Baileys is an unofficial WhatsApp Web integration. It can violate WhatsApp terms or lead to account restrictions. Use only with consenting contacts; the app caps automated actions at 40 per tenant per hour and does not support increasing that cap through commands.
 
 ### Telegram
